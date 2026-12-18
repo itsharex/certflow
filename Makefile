@@ -97,6 +97,9 @@ WAKE_ENV ?= WAILS_EXP_USE_WAKE=1
 # wails.yaml 里包含全部发布目标的 profile（向导生成的 setup 可直接用）。
 WAKE_PROFILE ?= setup
 
+# Wake 工作区根目录。
+WAKE_BUILD_DIR ?= .wails/build
+
 # 当前主机目标，由 go env 推导；可用 WAKE_HOST_TARGET=darwin/amd64 覆盖。
 WAKE_HOST_TARGET ?= $(shell go env GOOS)/$(shell go env GOARCH)
 
@@ -125,7 +128,7 @@ GORELEASER_RAW_VERSION = $(shell printf '%s' '$(GORELEASER_CURRENT_TAG)' | sed -
 GORELEASER_WAILS3_VERSION = $(GORELEASER_CURRENT_TAG)
 
 # 传给 goreleaser 与版本脚本的环境变量（.Env 只认真实环境变量名）。
-GORELEASER_ENV = GORELEASER_CURRENT_TAG='$(GORELEASER_CURRENT_TAG)' RAW_VERSION='$(GORELEASER_RAW_VERSION)' VERSION='$(GORELEASER_WAILS3_VERSION)' APP_NAME='$(APP_NAME)' WAKE_OUTPUT='$(WAKE_OUTPUT)'
+GORELEASER_ENV = GORELEASER_CURRENT_TAG='$(GORELEASER_CURRENT_TAG)' RAW_VERSION='$(GORELEASER_RAW_VERSION)' VERSION='$(GORELEASER_WAILS3_VERSION)' APP_NAME='$(APP_NAME)' WAKE_OUTPUT='$(WAKE_OUTPUT)' WAKE_PROFILE='$(WAKE_PROFILE)' WAKE_BUILD_DIR='$(WAKE_BUILD_DIR)'
 
 # ===== 扩展点：注入参数 =====
 # GORELEASER_EXTRA_ENV   以 KEY='value' 形式注入额外环境变量，同时作用于 goreleaser 与其 before hook。
@@ -142,7 +145,7 @@ GORELEASER_EXTRA_ARGS ?=
 
 # ===== 打包目标 =====
 
-.PHONY: wake-build wake-build-local wake-check wake-plan goreleaser-release goreleaser-snapshot
+.PHONY: wake-build wake-build-local wake-check wake-plan goreleaser-release goreleaser-snapshot goreleaser-single-release goreleaser-single-snapshot
 
 # 流水线（.github/workflows / .cnb/workflows）都会显式传 CI=true；
 WAKE_CHECKS ?= $(if $(filter true,$(CI)),0,1)
@@ -180,6 +183,14 @@ goreleaser-snapshot: wake-build
 # 发布构建（CI 需传 GORELEASER_CURRENT_TAG 或 VERSION）
 goreleaser-release: wake-build
 	$(GORELEASER_ENV) $(GORELEASER_EXTRA_ENV) goreleaser release --clean --skip=validate $(GORELEASER_EXTRA_ARGS)
+
+# 单目标快照构建（配 WAKE_PROFILE=<os>-<arch> 与 .goreleaser-single.yaml）
+goreleaser-single-snapshot: wake-build
+	$(GORELEASER_ENV) $(GORELEASER_EXTRA_ENV) goreleaser release --snapshot --clean --skip=validate --config .goreleaser-single.yaml $(GORELEASER_EXTRA_ARGS)
+
+# 单目标发布构建（CI 需传 WAKE_PROFILE 与 GORELEASER_CURRENT_TAG 或 VERSION）
+goreleaser-single-release: wake-build
+	$(GORELEASER_ENV) $(GORELEASER_EXTRA_ENV) goreleaser release --clean --skip=validate --config .goreleaser-single.yaml $(GORELEASER_EXTRA_ARGS)
 
 # ==================== 其他 ====================
 
